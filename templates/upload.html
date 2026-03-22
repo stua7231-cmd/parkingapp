@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Upload Video</title>
+
+    <style>
+      body {
+        background: #0f172a;
+        color: white;
+        text-align: center;
+      }
+      button {
+        padding: 10px;
+        background: #2563eb;
+        color: white;
+        border: none;
+      }
+      a {
+        color: lightgreen;
+        display: block;
+        margin-top: 20px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Upload video parcare</h1>
+
+    <input type="file" id="video" />
+    <br /><br />
+
+    <button onclick="send()">Trimite video</button>
+
+    <p id="msg"></p>
+
+    <a href="/">Înapoi la hartă</a>
+
+    <script>
+      function send() {
+        let f = document.getElementById("video").files[0];
+
+        if (!f) {
+          document.getElementById("msg").innerText = "Selectează video";
+          return;
+        }
+
+        let fd = new FormData();
+        fd.append("video", f);
+
+        document.getElementById("msg").innerText = "Se procesează...";
+
+        fetch("/api/upload-video", {
+          method: "POST",
+          body: fd,
+        })
+          .then((r) => r.json())
+          .then((d) => {
+            document.getElementById("msg").innerText = d.message;
+
+            if (d.success) {
+              document.getElementById("msg").style.color = "lightgreen";
+
+              // după 2 secunde revine la hartă
+              setTimeout(() => {
+                window.location.href = "/";
+              }, 2000);
+            } else {
+              document.getElementById("msg").style.color = "red";
+            }
+          })
+          .catch(() => {
+            document.getElementById("msg").innerText = "Eroare upload";
+          });
+      }
+    </script>
+  </body>
+</html>

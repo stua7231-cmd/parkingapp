@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Parking Cahul</title>
+
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <style>
+      body {
+        margin: 0;
+        font-family: "Segoe UI", sans-serif;
+        background: linear-gradient(135deg, #0f172a, #020617);
+        color: white;
+      }
+
+      /* HEADER */
+      .topbar {
+        padding: 25px;
+        text-align: center;
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .topbar h1 {
+        margin: 0;
+        font-size: 28px;
+      }
+
+      .topbar p {
+        color: #94a3b8;
+      }
+
+      /* DASHBOARD */
+      .dashboard {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 15px;
+        padding: 20px;
+      }
+
+      .card {
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(15px);
+        padding: 20px;
+        border-radius: 15px;
+        text-align: center;
+        transition: 0.3s;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      }
+
+      .card h3 {
+        margin: 0;
+        font-size: 14px;
+        color: #94a3b8;
+      }
+
+      .card p {
+        font-size: 24px;
+        margin-top: 10px;
+      }
+
+      /* ZONES */
+      .zones-panel {
+        padding: 20px;
+      }
+
+      .zones-panel h2 {
+        margin-bottom: 10px;
+      }
+
+      .zones-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 15px;
+      }
+
+      .zone-card {
+        background: rgba(255, 255, 255, 0.05);
+        padding: 15px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        transition: 0.3s;
+      }
+
+      .zone-card:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      /* MAP */
+      #map {
+        height: 55vh;
+        margin: 20px;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+      }
+
+      /* BUTTON */
+      .upload-btn {
+        display: inline-block;
+        margin: 15px;
+        padding: 10px 20px;
+        border-radius: 20px;
+        background: linear-gradient(45deg, #22c55e, #16a34a);
+        color: white;
+        text-decoration: none;
+        font-weight: bold;
+        transition: 0.3s;
+      }
+
+      .upload-btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 0 15px #22c55e;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header class="topbar">
+      <h1>Smart Parking Cahul</h1>
+      <p>Găsește locuri rapid și fără stres</p>
+    </header>
+
+    <section class="dashboard">
+      <div class="card">
+        <h3>Total locuri</h3>
+        <p id="totalSpots">0</p>
+      </div>
+      <div class="card">
+        <h3>Libere</h3>
+        <p id="freeSpots">0</p>
+      </div>
+      <div class="card">
+        <h3>Ocupate</h3>
+        <p id="occupiedSpots">0</p>
+      </div>
+
+      <div class="card">
+        <h3>Abonament lunar</h3>
+        <p id="monthlyPlan">1.99€</p>
+      </div>
+      <div class="card">
+        <h3>Abonment anual</h3>
+        <p id="yearlyPlan">19.99€</p>
+      </div>
+    </section>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+      let map = L.map("map").setView([45.9045, 28.1925], 15);
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(
+        map,
+      );
+
+      let markers = [];
+
+      function loadData() {
+        fetch("/api/spots")
+          .then((res) => res.json())
+          .then((data) => {
+            markers.forEach((m) => map.removeLayer(m));
+            markers = [];
+
+            let total = data.length;
+            let free = 0;
+            let occupied = 0;
+            let zones = {};
+
+            data.forEach((s) => {
+              if (s.status === "free") free++;
+              else occupied++;
+
+              if (!zones[s.zone]) zones[s.zone] = { free: 0, total: 0 };
+              zones[s.zone].total++;
+              if (s.status === "free") zones[s.zone].free++;
+
+              let color = s.status === "free" ? "#22c55e" : "#ef4444";
+
+              let marker = L.circleMarker([s.lat, s.lng], {
+                color: color,
+                radius: 9,
+                fillOpacity: 0.9,
+              }).addTo(map);
+
+              marker.bindPopup(`<b>${s.zone}</b><br>Status: ${s.status}`);
+              markers.push(marker);
+            });
+
+            document.getElementById("totalSpots").innerText = total;
+            document.getElementById("freeSpots").innerText = free;
+            document.getElementById("occupiedSpots").innerText = occupied;
+
+            let zonesList = document.getElementById("zonesList");
+            zonesList.innerHTML = "";
+
+            for (let z in zones) {
+              let div = document.createElement("div");
+              div.className = "zone-card";
+              div.innerHTML = `
+                <h4>${z}</h4>
+                <p>Libere: ${zones[z].free}</p>
+                <p>Total: ${zones[z].total}</p>
+            `;
+              zonesList.appendChild(div);
+            }
+          });
+      }
+
+      setInterval(loadData, 2000);
+      loadData();
+    </script>
+  </body>
+</html>
